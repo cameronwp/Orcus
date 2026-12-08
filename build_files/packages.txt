@@ -43,6 +43,7 @@ man-pages
 mangohud
 nmap
 nodejs
+obscura
 openssh-clients
 pandoc
 picard

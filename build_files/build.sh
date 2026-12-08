@@ -33,6 +33,11 @@ dnf5 install -y tailscale
 # uncomment to turn on tailscale by default
 # systemctl enable tailscaled
 
+# install obscura
+# https://obscura.com/download/linux/#download_option=fedora
+sudo rpm --import https://linux-pkgs.obscura.com/rpm/RPM-GPG-KEY-obscura
+sudo dnf install https://linux-pkgs.obscura.com/rpm/obscura-repository.rpm
+
 # install ghostty
 # https://ghostty.org/docs/install/binary#fedora
 dnf5 -y copr enable scottames/ghostty
