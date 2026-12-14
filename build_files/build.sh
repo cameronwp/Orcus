@@ -35,9 +35,9 @@ dnf5 install -y tailscale
 
 # install obscura
 # https://obscura.com/download/linux/#download_option=fedora
-rpm --import https://linux-pkgs.obscura.com/rpm/RPM-GPG-KEY-obscura
-dnf5 install -y https://linux-pkgs.obscura.com/rpm/obscura-repository.rpm
-dnf5 install -y obscura
+# rpm --import https://linux-pkgs.obscura.com/rpm/RPM-GPG-KEY-obscura
+# dnf5 install -y https://linux-pkgs.obscura.com/rpm/obscura-repository.rpm
+# dnf5 install -y obscura
 
 # install ghostty
 # https://ghostty.org/docs/install/binary#fedora
