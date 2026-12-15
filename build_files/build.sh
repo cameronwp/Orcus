@@ -5,6 +5,18 @@ set -ouex pipefail
 
 FEDORA_VER="$(rpm -E %fedora)"
 
+# non-RPM components for the bill of packages; RPMs are added in the clean up section
+BILL_EXTRAS=/tmp/bill-extras.txt
+: >"${BILL_EXTRAS}"
+
+# a GitHub repo's latest release tag, read from the releases/latest redirect (no rate-limited API)
+latest_release() {
+  local url
+  url=$(curl -fsSLI -o /dev/null -w '%{url_effective}' "https://github.com/$1/releases/latest")
+  [[ ${url} == */releases/tag/* ]] || { echo "no release found for $1: ${url}" >&2; return 1; }
+  echo "${url##*/tag/}"
+}
+
 
 ###
 ### various vanity changes
@@ -80,12 +92,19 @@ install -m 644 /tmp/policy.json /etc/containers/policy.json
 # read-only core doom. the per-user state lives in $DOOMLOCALDIR (see /usr/lib/environment.d/60-doomemacs.conf)
 git clone --depth 1 --recurse-submodules --shallow-submodules https://github.com/doomemacs/doomemacs /usr/share/doomemacs
 ln -s /usr/share/doomemacs/bin/doom /usr/bin/doom
+# track version of doom
+echo "git:doomemacs/doomemacs $(git -C /usr/share/doomemacs rev-parse HEAD)" >>"${BILL_EXTRAS}"
+git -C /usr/share/doomemacs submodule foreach --quiet \
+  'echo "git:doomemacs/doomemacs/${sm_path} $(git rev-parse HEAD)"' >>"${BILL_EXTRAS}"
 
 # https://github.com/jessfraz/dockfmt/releases
+DOCKFMT_VERSION="v0.3.3"
 DOCKFMT_SHA256="f6bc025739cf4f56287e879c75c11cc73ebafdf93a57c9bcd8805d1ab82434a0"
-curl -fSL "https://github.com/jessfraz/dockfmt/releases/download/v0.3.3/dockfmt-linux-amd64" -o "/tmp/dockfmt"
+curl -fSL "https://github.com/jessfraz/dockfmt/releases/download/${DOCKFMT_VERSION}/dockfmt-linux-amd64" -o "/tmp/dockfmt"
 echo "${DOCKFMT_SHA256} /tmp/dockfmt" | sha256sum -c -
 install /tmp/dockfmt /usr/bin/
+# track version of dockfmt
+echo "github:jessfraz/dockfmt ${DOCKFMT_VERSION}" >>"${BILL_EXTRAS}"
 
 # remove old desktop files for emacs before copying our custom file over later
 rm /usr/share/applications/emacs.desktop /usr/share/applications/emacs-mail.desktop
@@ -99,6 +118,8 @@ systemctl --global enable doom-update.service
 ###
 
 git clone --depth 1 https://github.com/ohmyzsh/ohmyzsh /usr/share/oh-my-zsh
+# track version of omz
+echo "git:ohmyzsh/ohmyzsh $(git -C /usr/share/oh-my-zsh rev-parse HEAD)" >>"${BILL_EXTRAS}"
 
 
 ###
@@ -106,8 +127,11 @@ git clone --depth 1 https://github.com/ohmyzsh/ohmyzsh /usr/share/oh-my-zsh
 ###
 
 # https://github.com/FrameworkComputer/framework-system?tab=readme-ov-file#installation
-wget -q -O /tmp/framework_tool https://github.com/FrameworkComputer/framework-system/releases/latest/download/framework_tool
+FRAMEWORK_TOOL_VERSION=$(latest_release FrameworkComputer/framework-system)
+wget -q -O /tmp/framework_tool "https://github.com/FrameworkComputer/framework-system/releases/download/${FRAMEWORK_TOOL_VERSION}/framework_tool"
 install /tmp/framework_tool /usr/bin/
+# track version of framework_tool
+echo "github:FrameworkComputer/framework-system ${FRAMEWORK_TOOL_VERSION}" >>"${BILL_EXTRAS}"
 
 
 ###
@@ -142,9 +166,12 @@ dnf5 -y install \
 ###
 
 # install typst
-wget -q -O /tmp/typst-x86_64-unknown-linux-musl.tar.xz https://github.com/typst/typst/releases/latest/download/typst-x86_64-unknown-linux-musl.tar.xz
+TYPST_VERSION=$(latest_release typst/typst)
+wget -q -O /tmp/typst-x86_64-unknown-linux-musl.tar.xz "https://github.com/typst/typst/releases/download/${TYPST_VERSION}/typst-x86_64-unknown-linux-musl.tar.xz"
 tar -xf /tmp/typst-x86_64-unknown-linux-musl.tar.xz -C /tmp
 install /tmp/typst-x86_64-unknown-linux-musl/typst /usr/bin/
+# track version of typst
+echo "github:typst/typst ${TYPST_VERSION}" >>"${BILL_EXTRAS}"
 
 # lemonade server
 # uninstalling in lieu of using a distrobox
@@ -152,7 +179,7 @@ install /tmp/typst-x86_64-unknown-linux-musl/typst /usr/bin/
 
 
 ###
-### clean up
+### clean up and record package versions
 ###
 
 dnf5 -y config-manager setopt terra.enabled=0 terra-extras.enabled=0
@@ -163,5 +190,10 @@ if [ "$(rpm -qa 'kf6-*' --qf '%{NAME} %{VERSION}\n' | grep -v '^kf6-kirigami-add
   echo "ERROR: mixed kf6 versions" >&2
   exit 1
 fi
+
+# bill of packages: every RPM plus the non-RPM components recorded above, one "<name> <version>" per line.
+# CI extracts it to diff against the previous build (.github/scripts/package_diff.py)
+mkdir -p /usr/share/orcus
+{ rpm -qa --qf '%{NAME}.%{ARCH} %{EVR}\n'; cat "${BILL_EXTRAS}"; } | LC_ALL=C sort >/usr/share/orcus/bill-of-packages.txt
 
 dnf5 clean all
