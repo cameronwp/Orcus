@@ -96,6 +96,10 @@ Known noise:
 - [ ] `disk_config/iso.toml` kickstart runs `bootc switch` without `--enforce-container-sigpolicy`, so fresh installs are unverified.
 - [ ] `build-disk.yml`: `osbuild/bootc-image-builder-action@main` unpinned; builder image `ghcr.io/lorbuschris/...` from a personal account, pinned by tag not digest.
 
+## Future work
+
+- [ ] Re-add `dnf5 install -y plasma-discover-rpm-ostree` (Discover backend for OS updates) once Discover stops erroring on open (likely a duplicate in-flight rpm-ostree update request). Removed 2026-12-15: it pins `plasma-discover` to an exact version, which upgraded only part of KF6 (mixed 6.32/6.33) and crashed SDDM. If re-added, run `dnf5 -y upgrade --refresh` before the installs; the kf6 version check at the end of `build.sh` will catch a repeat.
+
 ## Working style
 
 - Make minimal, targeted edits to `build.sh`; keep its `###` section structure.

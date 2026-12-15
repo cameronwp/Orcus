@@ -48,9 +48,6 @@ dnf5 copr remove scottames/ghostty
 # remove the firefox RPM that's missing codecs
 dnf5 remove -y firefox
 
-# put back the Discover backend that shows OS updates in the GUI
-dnf5 install -y plasma-discover-rpm-ostree
-
 
 ###
 ### virtualization and containers
@@ -159,4 +156,12 @@ install /tmp/typst-x86_64-unknown-linux-musl/typst /usr/bin/
 ###
 
 dnf5 -y config-manager setopt terra.enabled=0 terra-extras.enabled=0
+
+# fail the build if KDE Frameworks ended up on mixed versions (kirigami-addons has its own versioning)
+if [ "$(rpm -qa 'kf6-*' --qf '%{NAME} %{VERSION}\n' | grep -v '^kf6-kirigami-addons' | awk '{print $2}' | sort -u | wc -l)" -ne 1 ]; then
+  rpm -qa 'kf6-*' --qf '%{NAME} %{VERSION}\n' | sort
+  echo "ERROR: mixed kf6 versions" >&2
+  exit 1
+fi
+
 dnf5 clean all
