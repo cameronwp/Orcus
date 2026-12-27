@@ -177,7 +177,8 @@ echo "github:typst/typst ${TYPST_VERSION}" >>"${BILL_EXTRAS}"
 # uninstalling in lieu of using a distrobox
 # dnf install -y /ctx/rpms/lemonade-server-10.0.0.x86_64.rpm
 dnf5 -y copr enable abn/amd-npu
-dnf5 install -y fastflowlm
+# why the exclude? those two packages use /opt, which isn't in the build env
+dnf5 install -y --exclude='fastflowlm-xrt,xrt-*' fastflowlm-hrx
 
 
 ###
