@@ -91,10 +91,17 @@ Known noise:
 - [x] Sign by pushed digest (`steps.push.outputs.digest`), not by tag.
 - [ ] Signing key has an empty password (no `COSIGN_PASSWORD` in CI), so the local `cosign.key` is effectively plaintext. Delete the local copy or re-encrypt and add `COSIGN_PASSWORD` as a secret.
 - [ ] Terra bootstrap uses `--nogpgcheck`; import Terra's key against a pinned fingerprint first.
-- [ ] `framework_tool` and `typst` download `releases/latest` with no checksum; pin version + sha256 like dockfmt. Doom/oh-my-zsh clone default-branch HEAD (pinning optional).
+- [ ] `framework_tool` and `typst` download the latest release tag (resolved at build time) with no checksum; pin version + sha256 like dockfmt. Doom/oh-my-zsh clone default-branch HEAD (pinning optional).
 - [ ] `cloud-init` in `packages.txt` (added 2026-03-27): a `cidata`-labelled USB at boot can inject users/SSH keys/root commands. Remove unless needed for VM testing.
 - [ ] `disk_config/iso.toml` kickstart runs `bootc switch` without `--enforce-container-sigpolicy`, so fresh installs are unverified.
 - [ ] `build-disk.yml`: `osbuild/bootc-image-builder-action@main` unpinned; builder image `ghcr.io/lorbuschris/...` from a personal account, pinned by tag not digest.
+
+## Bill of packages
+
+- `build.sh` writes `/usr/share/orcus/bill-of-packages.txt`: one `<name> <version>` line per component, `LC_ALL=C` sorted. RPMs are `name.arch EVR`; non-RPM components are `github:<owner>/<repo> <release tag>` or `git:<owner>/<repo>[/<submodule>] <commit sha>`, appended to `$BILL_EXTRAS` in the section that installs them. **Anything new installed outside dnf should add a line.**
+- `framework_tool` and `typst` resolve their latest release tag with `latest_release` (the `releases/latest` redirect, no API) and download that tag, so the bill records the version.
+- CI (`build.yml`) extracts the bill, uploads it as the `bill-of-packages` artifact, finds the newest successful non-PR `main` run that has one, and runs `.github/scripts/package_diff.py`. The diff (downgraded / added / removed / changed / upgraded) goes to the job summary and the `package-diff` artifact; downgrades also raise a warning annotation. No previous bill → diff skipped. PR builds diff against `main`.
+- Artifacts expire after 90 days; a gap longer than that just skips one diff.
 
 ## Future work
 
